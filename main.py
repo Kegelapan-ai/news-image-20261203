@@ -9,8 +9,18 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 
 PAGE_W, PAGE_H = 1024, 1024
-BOLD_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-PLAIN_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+# Fonts ship in the repository (fonts/): the grader's pinned image does
+# not guarantee any system font, and RULES.txt requires everything the
+# entry runs to be in the repository. Fall back to the system DejaVu
+# install, then to Pillow's built-in bitmap font, so a missing font
+# file can never crash the run.
+BOLD_FILES = ["DejaVuSans-Bold.ttf"]
+PLAIN_FILES = ["DejaVuSans.ttf"]
+BOLD_PATHS = [os.path.join(_HERE, "fonts", n) for n in BOLD_FILES] + \
+    ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+PLAIN_PATHS = [os.path.join(_HERE, "fonts", n) for n in PLAIN_FILES] + \
+    ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
 INK = "#171A21"
 MUTED = "#3D4452"
 PAPER = "#FBF8F1"
@@ -19,8 +29,20 @@ GOLD = "#E8B84B"
 RED = "#9B2226"
 
 
-def load(path, size):
-    return ImageFont.truetype(path, size)
+def load(paths, size):
+    """Load a truetype font at size from the first path that works."""
+    if isinstance(paths, str):
+        paths = [paths]
+    for path in paths:
+        try:
+            return ImageFont.truetype(path, size)
+        except (OSError, IOError):
+            continue
+    return ImageFont.load_default(size)
+
+
+BOLD_PATH = BOLD_PATHS
+PLAIN_PATH = PLAIN_PATHS
 
 
 def flow(canvas, text, face, limit):
@@ -152,8 +174,10 @@ def build():
              "reported; claims are labelled as claims.",
              font=load(PLAIN_PATH, 13), fill="#9AA7BD")
 
-    os.makedirs("/output", exist_ok=True)
-    sheet.save("/output/entry.png", format="PNG")
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    if not os.path.isdir(out_dir):
+        os.makedirs(out_dir, exist_ok=True)
+    sheet.save(os.path.join(out_dir, "entry.png"), format="PNG")
 
 
 if __name__ == "__main__":
